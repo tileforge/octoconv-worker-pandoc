@@ -1,13 +1,79 @@
-# octoconv-worker-pandoc
+# 🐙 OctoConv Pandoc Worker
 
-Pandoc worker for OctoConv. One process serves one approved manifest over Worker Protocol v2.
+Convert Markdown, office documents and ebooks with Pandoc. Keep a manuscript in
+one source format and export it for editing or publication.
 
-The process reads `PANDOC_PROTOCOL_CORE_URL`, `PANDOC_PROTOCOL_CLIENT_CERT`, `PANDOC_PROTOCOL_CLIENT_KEY`, `PANDOC_PROTOCOL_CLIENT_CA`, `PANDOC_PROTOCOL_WORKER_ID`, and `PANDOC_PROTOCOL_MANIFEST_PATH`. It refuses to start when `DATABASE_URL` or `REDIS_ADDR` is set. `PANDOC_WORKER_CONCURRENCY` must be unset or `1`. Hello and pull advertise one slot, and one conversion runs at a time.
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/readme/hero-mobile.svg">
+    <img src="assets/readme/hero.svg" width="100%"
+         alt="Markdown headings and lists become a Word document.">
+  </picture>
+</p>
 
-`schema/manifest-pandoc-convert.json` is capability `octoconv.convert.pandoc`. It names the 32 pairs in source order. `latex` to `pdf` is not one of them.
+[Quick start](#quick-start) · [Formats](#formats-and-options) · [Worker setup](docs/worker.md) · [Manifest](schema/manifest-pandoc-convert.json)
 
-`pandoc` must be on `PATH`. The default engine budget is 65s (`PANDOC_ENGINE_TIMEOUT`). `PANDOC_MAX_INPUT_BYTES` defaults to 3145728. The output ceiling is 100 MiB. `--sandbox` is pandoc's own flag. Landlock confines pandoc to the job directory. `PANDOC_SANDBOX_DISABLED=true` turns that off. A sandbox setup failure exits 78. The manifest is not approved.
+## Formats and options
 
-Assignment parameters are `standalone`, `toc`, `number_sections`, `section_divs`, and `wrap` (`auto`, `none`, or `preserve`). False bools and an empty `wrap` are omitted. Unknown keys and an unknown `wrap` fail before pandoc starts. Structural targets `html`, `latex`, `docx`, and `epub` still get `--standalone` from the converter. The manifest is not approved.
+| Source | Targets |
+|---|---|
+| Markdown (`md`) | HTML, DOCX, EPUB, RST, Org, LaTeX |
+| RST, Org, LaTeX | HTML, DOCX, EPUB, Markdown |
+| HTML | Markdown, DOCX, EPUB, RST, LaTeX |
+| DOCX | Markdown, HTML, RST, Org, LaTeX, EPUB |
+| EPUB | Markdown, HTML, DOCX |
 
-`schema/manifest-pandoc-render.json` is capability `octoconv.render.pandoc` version 1 in a separate file and is not approved: sources md, rst, org, latex, html, docx, and epub each go to png with an empty parameter_schema, render writes HTML with pandoc, lays printed pages out with weasyprint, and fits one page with pdftoppm, a protocol assignment has no size and draws 1280, and direct Convert accepts only size from 256 through 2048.
+The 32 pairs accept `standalone`, `toc`, `number_sections`, `section_divs`
+and `wrap` (`auto`, `none` or `preserve`). HTML, LaTeX, DOCX and EPUB
+always use standalone output. For LaTeX to PDF use the
+[Tectonic worker](https://github.com/tileforge/octoconv-worker-tectonic).
+
+## Quick start
+
+In an [OctoConv Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md) checkout, add `pandoc` to
+`COMPOSE_PROFILES` in `deploy/standalone/.env`. Keep any existing profiles.
+Run `docker compose up -d` from `deploy/standalone`. The stack configures
+the worker certificate and manifest. Use a Linux host or VM with Landlock.
+
+Save this as `plan.md`.
+
+```markdown
+# Plan
+
+- Cut
+- Fold
+```
+
+From the input directory, submit the job with Bash and curl. Use a client
+key from [Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access).
+
+```bash
+API=http://127.0.0.1:8090
+read -rs -p 'OctoConv API key ' OCTOCONV_API_KEY
+printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
+  curl -fsS "$API/v1/jobs" -H @- \
+  -F operation=convert -F target=docx \
+  -F 'opts={"toc":true}' \
+  -F file=@plan.md
+```
+
+Use the returned `job_id` to [check the job](https://github.com/tileforge/octoconv/blob/main/docs/API.md) with the same key.
+
+**Expected result** — A Word document with a table of contents. Once the job is `done`, follow the signed
+download link using your installation's trusted CA.
+
+## Run a worker
+
+[Setup and runtime limits](docs/worker.md) cover local builds, manual mTLS
+configuration and the engine dependencies. For a worker on another machine,
+follow [remote enrollment](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/REMOTE.md) with role `pandoc`.
+
+## Development
+
+Run from the repository root with Go 1.27.3 or later.
+
+```bash
+go build ./...
+go vet ./...
+go test ./...
+```
