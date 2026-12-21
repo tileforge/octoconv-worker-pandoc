@@ -51,7 +51,7 @@ key from [Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/sta
 API=http://127.0.0.1:8090
 read -rs -p 'OctoConv API key ' OCTOCONV_API_KEY
 printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
-  curl -fsS "$API/v1/jobs" -H @- \
+  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs" -H @- \
   -F operation=convert -F target=docx \
   -F 'opts={"toc":true}' \
   -F file=@plan.md
@@ -61,6 +61,17 @@ Use the returned `job_id` to [check the job](https://github.com/tileforge/octoco
 
 **Expected result** — A Word document with a table of contents. Once the job is `done`, follow the signed
 download link using your installation's trusted CA.
+
+## PNG previews
+
+Standalone enables `octoconv.convert.pandoc` with a default input limit of
+3 MiB (3145728 bytes). The separate [render manifest](schema/manifest-pandoc-render.json)
+for `octoconv.render.pandoc` is not approved by that profile.
+
+For `md`, `rst`, `org`, `latex`, `html`, `docx` and `epub` sources, the
+renderer uses Pandoc, `weasyprint` and `pdftoppm` to produce a `png`.
+Its empty `parameter_schema` leaves the preview at 1280 × 1280 pixels.
+Direct converter calls can set `size` from 256 to 2048 pixels.
 
 ## Run a worker
 
