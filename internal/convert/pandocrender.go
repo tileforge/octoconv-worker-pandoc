@@ -97,6 +97,7 @@ func (c PandocRenderConverter) layoutExec(jobDir string) (engineExec, bool) {
 		return engineExec{}, false
 	}
 	ex := host.sandbox.forJobRW(jobDir, nil, pandocRenderReadOnly, pandocRenderEngines).withEnv(pandocRenderEnv(jobDir))
+	ex.spec = append(ex.spec, "deny-tcp")
 	return ex, true
 }
 
@@ -109,7 +110,7 @@ func (c PandocRenderConverter) runEngine(ctx context.Context, jobDir, name strin
 		_, err := ex.run(ctx, name, args...)
 		return err
 	}
-	return runCommandEnv(ctx, pandocRenderEnv(jobDir), name, args...)
+	return fmt.Errorf("pandoc preview requires a confined renderer")
 }
 
 func (c PandocRenderConverter) Convert(ctx context.Context, inPath, outPath string, opts map[string]any) error {
@@ -201,7 +202,7 @@ func (c PandocRenderConverter) render(ctx context.Context, inPath, outPath strin
 	if err := c.runEngine(ctx, jobDir, "weasyprint", weasyArgs...); err != nil {
 		return err
 	}
-	ppmArgs := []string{"-png", "-scale-to", strconv.Itoa(edge), pdfPath, prefix}
+	ppmArgs := previewPageArgs(ctx, "-png", "-scale-to", strconv.Itoa(edge), pdfPath, prefix)
 	if err := c.runEngine(ctx, jobDir, "pdftoppm", ppmArgs...); err != nil {
 		return err
 	}
@@ -210,6 +211,9 @@ func (c PandocRenderConverter) render(ctx context.Context, inPath, outPath strin
 		return err
 	}
 	for _, page := range pages {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		img, err := pandocDecodePNG(page)
 		if err != nil {
 			return err
@@ -313,7 +317,7 @@ func pandocRenderImages(htmlPath, jobDir string) error {
 	htmlDir := filepath.Dir(htmlPath)
 	for _, src := range pandocImgSrcs(string(body)) {
 		if pandocRemoteSrc(src) {
-			continue
+			return fmt.Errorf("remote preview image prohibited")
 		}
 		resolved, err := pandocResolveImage(src, htmlDir)
 		if err != nil {

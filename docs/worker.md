@@ -41,6 +41,8 @@ pandoc to the job directory. `PANDOC_SANDBOX_DISABLED=true` turns that off.
 The separate [render manifest](../schema/manifest-pandoc-render.json) describes
 `octoconv.render.pandoc` for MD, RST, ORG, LATEX, HTML, DOCX, EPUB to PNG.
 Pandoc emits HTML, WeasyPrint paginates it and `pdftoppm` fits a page to the square.
+Preview subprocesses require Landlock ABI 4 or later and run without TCP
+connections. Unconfined workers skip optional previews. Use embedded media.
 The Standalone `pandoc` profile provisions conversion only. Check Core support
 before registering a renderer. The protocol renderer uses a 1280-pixel square.
 Direct converter tests can set `size` from 256 to 2048.
@@ -92,3 +94,15 @@ The [Standalone manifest](../schema/manifest-pandoc-render-standalone.json) assi
 MD, RST, ORG and EPUB to Pandoc. Document handles DOCX, HTML handles
 HTML and Tectonic handles LaTeX.
 Use a separate worker identity. Omit conversion options on preview jobs.
+
+## Automatic previews
+
+With a compatible Core, include a multipart field named `preview` when
+submitting a conversion. For example, `{"enabled":true,"sizes":[128,512,1280],"format":"webp"}`
+requests three square stills from the original input. The feature is off
+by default. The conversion worker uses its local renderer and the same
+job directory. No separate render profile is required for these files.
+Read `outputs` by role. Missing previews do not replace the primary result.
+
+Automatic previews look for content on at most the first eight pages.
+Explicit render requests keep their existing page selection.

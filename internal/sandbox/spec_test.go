@@ -11,6 +11,7 @@ import (
 
 func TestSpecRoundTrips(t *testing.T) {
 	want := Paths{
+		DenyTCP:   true,
 		ReadWrite: []string{"/tmp/job-1", "/tmp"},
 		ReadOnly:  []string{"/opt/tectonic/octoconv-bundle.ttb", "/usr", "/var/cache/tectonic"},
 	}
@@ -19,6 +20,9 @@ func TestSpecRoundTrips(t *testing.T) {
 	got, gotLimits, gotCmd, err := ParseSpec(append(append(want.SpecWith(Limits{CPUSeconds: 271}), "--"), cmd...))
 	if err != nil {
 		t.Fatalf("ParseSpec on Spec's own output: %v", err)
+	}
+	if !got.DenyTCP {
+		t.Fatal("missing TCP restriction")
 	}
 	if !slices.Equal(got.ReadWrite, want.ReadWrite) {
 		t.Errorf("ReadWrite = %v, want %v", got.ReadWrite, want.ReadWrite)

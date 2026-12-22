@@ -126,10 +126,17 @@ func Apply(p Paths) error {
 	handled := supportedAccess(abi)
 
 	attr := unix.LandlockRulesetAttr{Handled_access_fs: handled}
-	// Use only the original filesystem field. Newer x/sys versions also
-	// expose network, scope and audit fields, which this sandbox does not use.
+	size := unsafe.Sizeof(attr.Handled_access_fs)
+	if p.DenyTCP {
+		if abi < 4 {
+			return fmt.Errorf("landlock: preview rendering requires ABI 4 for TCP restrictions")
+		}
+		// No network rules are granted to the renderer or its children.
+		attr.Handled_access_net = unix.LANDLOCK_ACCESS_NET_CONNECT_TCP | unix.LANDLOCK_ACCESS_NET_BIND_TCP
+		size += unsafe.Sizeof(attr.Handled_access_net)
+	}
 	fd, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET,
-		uintptr(unsafe.Pointer(&attr)), unsafe.Sizeof(attr.Handled_access_fs), 0)
+		uintptr(unsafe.Pointer(&attr)), size, 0)
 	if errno != 0 {
 		return fmt.Errorf("landlock: create ruleset: %w", errno)
 	}
