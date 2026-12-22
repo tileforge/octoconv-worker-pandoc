@@ -34,6 +34,10 @@ var pandocRenderReadOnly = []string{
 	"/usr/share/pandoc",
 	"/usr/bin/python3",
 	"/usr/bin/python3.11",
+	// Debian's Python startup module resolves outside /usr/lib. Pyphen
+	// enumerates the system hyphenation dictionaries on WeasyPrint import.
+	"/etc/python3.11/sitecustomize.py",
+	"/usr/share/hyphen",
 	"/etc/ld.so.cache",
 	"/etc/localtime",
 	"/etc/fonts",
