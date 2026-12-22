@@ -92,3 +92,12 @@ The [Standalone manifest](../schema/manifest-pandoc-render-standalone.json) assi
 MD, RST, ORG and EPUB to Pandoc. Document handles DOCX, HTML handles
 HTML and Tectonic handles LaTeX.
 Use a separate worker identity. Omit conversion options on preview jobs.
+
+## Automatic previews
+
+With a compatible Core, include a multipart field named `preview` when
+submitting a conversion. For example, `{"enabled":true,"sizes":[128,512,1280],"format":"webp"}`
+requests three square stills from the original input. The feature is off
+by default. The conversion worker uses its local renderer and the same
+job directory. No separate render profile is required for these files.
+Read `outputs` by role. Missing previews do not replace the primary result.
