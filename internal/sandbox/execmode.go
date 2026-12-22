@@ -81,7 +81,7 @@ func RunExecMode(argv []string) {
 	// grant, so a ruleset with no rules denies every path on the system. The
 	// engine would fail to open its own binary.
 	restricted := ThreadID()
-	if len(p.ReadOnly)+len(p.ReadWrite)+len(p.Socket) > 0 {
+	if p.DenyTCP || len(p.ReadOnly)+len(p.ReadWrite)+len(p.Socket) > 0 {
 		if err := Apply(p); err != nil {
 			// FAIL CLOSED. Running the engine unconfined because the
 			// confinement could not be established is exactly the outcome this

@@ -38,6 +38,7 @@ import (
 // -- /etc, /proc, /run, any future mounted secret -- becomes unreachable, which
 // is the point.
 type Paths struct {
+	DenyTCP bool
 	// ReadWrite is the job's own directory: the input the worker materialised,
 	// the output the engine writes, and whatever intermediates it keeps.
 	ReadWrite []string
@@ -94,6 +95,9 @@ func (p Paths) SpecWith(l Limits) []string {
 	if l.CPUSeconds > 0 {
 		spec = append(spec, "cpu:"+strconv.Itoa(l.CPUSeconds))
 	}
+	if p.DenyTCP {
+		spec = append(spec, "deny-tcp")
+	}
 	for _, path := range p.ReadWrite {
 		spec = append(spec, "rw:"+path)
 	}
@@ -118,6 +122,8 @@ func ParseSpec(argv []string) (Paths, Limits, []string, error) {
 	i := 0
 	for ; i < len(argv) && argv[i] != "--"; i++ {
 		switch {
+		case argv[i] == "deny-tcp":
+			p.DenyTCP = true
 		case strings.HasPrefix(argv[i], "cpu:"):
 			n, err := strconv.Atoi(strings.TrimPrefix(argv[i], "cpu:"))
 			if err != nil || n <= 0 {

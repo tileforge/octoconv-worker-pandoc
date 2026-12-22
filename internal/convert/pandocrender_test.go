@@ -1058,6 +1058,7 @@ func TestPandocRenderGrants(t *testing.T) {
 		"ro:/usr/bin/python3",
 		"ro:/usr/bin/python3.11",
 		"ro:/etc/python3.11/sitecustomize.py",
+		"deny-tcp",
 		"ro:/usr/share/hyphen",
 		"ro:/etc/ld.so.cache",
 		"ro:/etc/localtime",
@@ -1391,4 +1392,15 @@ func fTruncate(path string, size int64) error {
 		return err
 	}
 	return f.Close()
+}
+
+func TestPreviewRejectsRemoteImage(t *testing.T) {
+	dir := t.TempDir()
+	htmlPath := filepath.Join(dir, "input.html")
+	if err := os.WriteFile(htmlPath, []byte(`<img src="https://media.invalid/example.png">`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := pandocRenderImages(htmlPath, dir); err == nil {
+		t.Fatal("remote preview image accepted")
+	}
 }
