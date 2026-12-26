@@ -27,6 +27,13 @@ version 1. Core must approve it before the worker can receive jobs.
 
 ## Runtime requirements
 
+The worker image supports Linux AMD64 and ARM64. For a local engine on
+`PATH`, use Pandoc built with `embed_data_files`. A build that stores its
+templates on disk can convert simple markup but fail to create DOCX or EPUB
+with exit code 97 under [Pandoc's sandbox](https://pandoc.org/MANUAL.html#option--sandbox).
+Keep both sandbox layers enabled. The confined startup check exercises
+Markdown to HTML, DOCX and EPUB, then verifies denial of an outside read.
+
 If sandbox initialization or the startup check fails, the worker exits
 with status 1. Status 78 belongs to the per-job helper when sandbox setup
 fails before it launches the engine.

@@ -11,9 +11,9 @@ import (
 )
 
 // Measured read-only set for pandoc. The job directory is the only writable path.
+// The official binary embeds its templates. Do not grant a data directory.
 var pandocReadOnly = []string{
 	"/lib",
-	"/usr/share/pandoc",
 	"/etc/ld.so.cache",
 	"/etc/localtime",
 }
@@ -73,6 +73,14 @@ func PandocPreflight(ctx context.Context, c *PandocConverter) (PandocProof, erro
 	}
 	if !bytes.Contains(html, []byte(pandocPreflightText)) {
 		return PandocProof{}, fmt.Errorf("inside route: output does not contain the fixture text")
+	}
+
+	// A distribution build can pass the HTML probe but still lack the
+	// embedded resources that --sandbox requires for binary documents.
+	for _, target := range []string{"docx", "epub"} {
+		if err := c.Convert(ctx, inside, filepath.Join(w.jobDir, "out."+target), nil); err != nil {
+			return PandocProof{}, fmt.Errorf("sandboxed Markdown to %s (requires embedded Pandoc data): %w", target, err)
+		}
 	}
 
 	negOut := filepath.Join(w.jobDir, "neg.html")

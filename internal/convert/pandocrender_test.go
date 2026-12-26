@@ -1054,7 +1054,6 @@ func TestPandocRenderGrants(t *testing.T) {
 		"rw:" + job,
 		"ro:/lib",
 		"ro:/usr/lib",
-		"ro:/usr/share/pandoc",
 		"ro:/usr/bin/python3",
 		"ro:/usr/bin/python3.11",
 		"ro:/etc/python3.11/sitecustomize.py",
@@ -1079,11 +1078,11 @@ func TestPandocRenderGrants(t *testing.T) {
 		}
 	}
 	for _, grant := range ex.spec {
-		if grant == "ro:/etc" || grant == "ro:/usr/share" || (strings.HasPrefix(grant, "rw:") && grant != "rw:"+job) {
+		if grant == "ro:/etc" || grant == "ro:/usr/share" || grant == "ro:/usr/share/pandoc" || (strings.HasPrefix(grant, "rw:") && grant != "rw:"+job) {
 			t.Fatalf("unexpected preview access %q", grant)
 		}
 	}
-	if strings.Join(pandocReadOnly, "\n") != "/lib\n/usr/share/pandoc\n/etc/ld.so.cache\n/etc/localtime" {
+	if strings.Join(pandocReadOnly, "\n") != "/lib\n/etc/ld.so.cache\n/etc/localtime" {
 		t.Fatalf("read only %v", pandocReadOnly)
 	}
 	if strings.Join(pandocEngines, "\n") != "pandoc" {
