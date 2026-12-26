@@ -144,7 +144,7 @@ func validatePandocOutput(tgt, outPath string) error {
 		return fmt.Errorf("stat output: %w", err)
 	}
 	defer f.Close()
-	if info.Size() == 0 {
+	if info.Size() == 0 && tgt != "docx" && tgt != "epub" {
 		return nil
 	}
 	switch tgt {

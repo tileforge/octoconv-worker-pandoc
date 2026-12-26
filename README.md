@@ -23,6 +23,10 @@ one source format and export it for editing or publication.
 | DOCX | Markdown, HTML, RST, Org, LaTeX, EPUB |
 | EPUB | Markdown, HTML, DOCX |
 
+The container uses the official Linux builds of [Pandoc 3.15](https://github.com/jgm/pandoc/releases/tag/3.15)
+with embedded data files. Both DOCX and EPUB export work with `--sandbox`.
+The Docker build checks each architecture's archive against its SHA-256 digest.
+
 The 32 pairs accept `standalone`, `toc`, `number_sections`, `section_divs`
 and `wrap` (`auto`, `none` or `preserve`). HTML, LaTeX, DOCX and EPUB
 always use standalone output. For LaTeX to PDF use the
@@ -100,6 +104,11 @@ mise run test
 
 The worker binary goes into `bin/`. The tasks use Go's existing build,
 vet and test commands.
+
+Run `mise run test:integration` with Docker on Linux or a Linux VM with
+Landlock ABI 4 or later. This runs the real engine for all 32 conversions and
+seven PNG previews. It also reads DOCX and EPUB results back into Markdown
+and checks that the sample text survived. No Core or storage service is needed.
 
 Without mise, use Go 1.27.3 or later.
 

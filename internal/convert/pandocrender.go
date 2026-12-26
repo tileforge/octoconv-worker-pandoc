@@ -31,7 +31,6 @@ const (
 var pandocRenderReadOnly = []string{
 	"/lib",
 	"/usr/lib",
-	"/usr/share/pandoc",
 	"/usr/bin/python3",
 	"/usr/bin/python3.11",
 	// Debian's Python startup module resolves outside /usr/lib. Pyphen

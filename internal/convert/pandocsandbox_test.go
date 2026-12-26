@@ -1,6 +1,7 @@
 package convert
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -13,7 +14,6 @@ import (
 func TestPandocGrantsMatchTheMeasuredSet(t *testing.T) {
 	if strings.Join(pandocReadOnly, "\n") != strings.Join([]string{
 		"/lib",
-		"/usr/share/pandoc",
 		"/etc/ld.so.cache",
 		"/etc/localtime",
 	}, "\n") {
@@ -52,7 +52,6 @@ func TestForJobGrantsTheJobDirectoryAndPandoc(t *testing.T) {
 	for _, want := range []string{
 		"rw:" + job,
 		"ro:/lib",
-		"ro:/usr/share/pandoc",
 		"ro:/etc/ld.so.cache",
 		"ro:" + filepath.Join(dir, "pandoc"),
 	} {
@@ -92,5 +91,42 @@ func TestPandocDeniedOutsideRejectsSetupFailureAndAWrittenMarker(t *testing.T) {
 	}
 	if err := pandocDeniedOutside(errors.New("permission denied"), filepath.Join(dir, "missing.html"), []byte("OCTOCONV SANDBOX PREFLIGHT")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPandocPreflightRequiresEmbeddedData(t *testing.T) {
+	for _, target := range []string{"docx", "epub"} {
+		t.Run(target, func(t *testing.T) {
+			missing := errors.New("missing writer data")
+			c := (&PandocConverter{}).WithSandbox([]string{"fixture"})
+			c.run = func(_ context.Context, _ string, args ...string) error {
+				if !containsArg(args, "--sandbox") {
+					t.Fatal("missing pandoc sandbox")
+				}
+				path := args[len(args)-1]
+				if filepath.Ext(path) == "."+target {
+					return missing
+				}
+				if filepath.Ext(path) == ".docx" {
+					return writeZip(path, map[string]string{"word/document.xml": "<document/>"})
+				}
+				return os.WriteFile(path, []byte("<html>"+pandocPreflightText+"</html>"), 0600)
+			}
+			if _, err := PandocPreflight(t.Context(), c); !errors.Is(err, missing) || !strings.Contains(err.Error(), target) {
+				t.Fatalf("missing %s data passed preflight: %v", target, err)
+			}
+		})
+	}
+}
+
+func TestPandocEmptyContainer(t *testing.T) {
+	for _, target := range []string{"docx", "epub"} {
+		path := filepath.Join(t.TempDir(), "out."+target)
+		if err := os.WriteFile(path, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := validatePandocOutput(target, path); err == nil {
+			t.Errorf("accepted empty %s", target)
+		}
 	}
 }

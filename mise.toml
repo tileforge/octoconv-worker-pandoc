@@ -22,3 +22,10 @@ run = '''
 changes=$(git diff --cached --numstat) || exit 1
 printf '%s\n' "$changes" | awk -F '\t' '$1 ~ /^[0-9]+$/ && $1 > 100 { print $3 ": " $1 " staged additions"; bad=1 } END { exit bad }'
 '''
+
+[tasks."test:integration"]
+description = "Run real Pandoc conversions and PNG previews in the confined worker image"
+run = """
+docker build --target integration -t octoconv-pandoc-integration .
+docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges octoconv-pandoc-integration
+"""
