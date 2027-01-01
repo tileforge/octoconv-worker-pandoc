@@ -23,9 +23,13 @@ From the root of a fresh [OctoConv Standalone](https://github.com/tileforge/octo
 ./octoconv install --profiles pandoc
 ```
 
-For an existing installation, add `pandoc` to `COMPOSE_PROFILES` in
-`deploy/standalone/.env`. Keep the existing profiles and settings, then run
-`docker compose up -d --build` from `deploy/standalone`.
+**Existing installation.** Changing profiles can restart Core. During a
+maintenance window, stop new submissions, [pause active roles](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#pause-for-maintenance)
+and wait for running jobs to finish. Add `pandoc` to `COMPOSE_PROFILES`
+in `deploy/standalone/.env`, keeping the profiles already enabled.
+From `deploy/standalone`, run `(unset COMPOSE_PROFILES && docker compose up -d --build)`
+so the shell does not override the saved list. Check worker sessions
+and resume only the roles you paused.
 
 **Convert Markdown to DOCX.** Save this as `plan.md`.
 
@@ -40,10 +44,14 @@ From the input directory, use Bash, curl and a
 [client key](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access).
 
 ```bash
-API=http://127.0.0.1:8090
+# Use curl 7.76 or later for --fail-with-body.
+# Use a trusted host. Before entering a key, check that Core owns the
+# loopback port with docker compose ps core in deploy/standalone.
+# Set API_PORT to the published port if it differs from 8090.
+API="http://127.0.0.1:${API_PORT:-8090}"
 read -rs -p 'OctoConv API key ' OCTOCONV_API_KEY
 printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
-  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs" -H @- \
+  curl -q --noproxy 127.0.0.1 -sS --fail-with-body "$API/v1/jobs" -H @- \
   -F operation=convert -F target=docx \
   -F 'opts={"toc":true}' \
   -F file=@plan.md
@@ -54,7 +62,7 @@ Enter the `job_id` from the response to [check the job](https://github.com/tilef
 ```bash
 read -r -p 'Job ID ' JOB_ID
 printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
-  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs/$JOB_ID" -H @-
+  curl -q --noproxy 127.0.0.1 -sS --fail-with-body "$API/v1/jobs/$JOB_ID" -H @-
 ```
 
 Repeat the status request while the job is `queued` or `active`. If it
