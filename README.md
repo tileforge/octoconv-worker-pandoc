@@ -11,9 +11,62 @@ one source format and export it for editing or publication.
   </picture>
 </p>
 
-[Quick start](#quick-start) · [Formats](#formats-and-options) · [Worker setup](docs/worker.md) · [Manifest](schema/manifest-pandoc-convert.json)
+[Quick start](#quick-start) · [Formats](#formats-and-options) · [PNG previews](#png-previews) ·
+[Worker setup](docs/worker.md) · [Manifest](schema/manifest-pandoc-convert.json)
+
+## Quick start
+
+**Run the worker** on a Linux host or VM with Landlock.
+From the root of a fresh [OctoConv Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md) checkout, run
+
+```sh
+./octoconv install --profiles pandoc
+```
+
+For an existing installation, add `pandoc` to `COMPOSE_PROFILES` in
+`deploy/standalone/.env`. Keep the existing profiles and settings, then run
+`docker compose up -d --build` from `deploy/standalone`.
+
+**Convert Markdown to DOCX.** Save this as `plan.md`.
+
+```markdown
+# Plan
+
+- Cut
+- Fold
+```
+
+From the input directory, use Bash, curl and a
+[client key](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access).
+
+```bash
+API=http://127.0.0.1:8090
+read -rs -p 'OctoConv API key ' OCTOCONV_API_KEY
+printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
+  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs" -H @- \
+  -F operation=convert -F target=docx \
+  -F 'opts={"toc":true}' \
+  -F file=@plan.md
+```
+
+Enter the `job_id` from the response to [check the job](https://github.com/tileforge/octoconv/blob/main/docs/API.md).
+
+```bash
+read -r -p 'Job ID ' JOB_ID
+printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
+  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs/$JOB_ID" -H @-
+```
+
+Repeat the status request while the job is `queued` or `active`. If it
+fails, check `error_code`. When the status is `done`, open `download_url`
+to get a Word document with a **Plan** heading, two bullets and a table
+of contents. Word may ask you to update the table when you open it.
+Verify signed downloads with the [installation CA](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access). Send the API key only to Core.
 
 ## Formats and options
+
+The `pandoc` profile enables `octoconv.convert.pandoc` with a default
+input limit of 3 MiB (3145728 bytes). Submit one file with `operation=convert`.
 
 | Source | Targets |
 |---|---|
@@ -32,50 +85,21 @@ and `wrap` (`auto`, `none` or `preserve`). HTML, LaTeX, DOCX and EPUB
 always use standalone output. For LaTeX to PDF use the
 [Tectonic worker](https://github.com/tileforge/octoconv-worker-tectonic).
 
-## Quick start
-
-In an [OctoConv Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md) checkout, add `pandoc` to
-`COMPOSE_PROFILES` in `deploy/standalone/.env`. Keep any existing profiles.
-Run `docker compose up -d --build` from `deploy/standalone`. The stack configures
-the worker certificate and manifest. Use a Linux host or VM with Landlock.
-
-Save this as `plan.md`.
-
-```markdown
-# Plan
-
-- Cut
-- Fold
-```
-
-From the input directory, submit the job with Bash and curl. Use a client
-key from [Standalone](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access).
-
-```bash
-API=http://127.0.0.1:8090
-read -rs -p 'OctoConv API key ' OCTOCONV_API_KEY
-printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
-  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs" -H @- \
-  -F operation=convert -F target=docx \
-  -F 'opts={"toc":true}' \
-  -F file=@plan.md
-```
-
-Use the returned `job_id` to [check the job](https://github.com/tileforge/octoconv/blob/main/docs/API.md) with the same key.
-
-**Expected result** — A Word document with a table of contents. Once the job is `done`, follow the signed
-download link using your installation's trusted CA.
-
 ## PNG previews
 
-Standalone enables `octoconv.convert.pandoc` with a default input limit of
-3 MiB (3145728 bytes). The separate [render manifest](schema/manifest-pandoc-render.json)
-for `octoconv.render.pandoc` is not approved by that profile.
+Enable [`pandoc-render`](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#enable-png-previews)
+for Markdown, RST, Org and EPUB previews. Check `operations.render.pandoc`
+in `GET /v1/formats`. Send `operation=render` and `target=png` without
+`opts`. The [Standalone manifest](schema/manifest-pandoc-render-standalone.json)
+leaves DOCX to `document-render`, HTML to `html-render` and LaTeX to
+`tectonic-render`.
 
-For `md`, `rst`, `org`, `latex`, `html`, `docx` and `epub` sources, the
-renderer uses Pandoc, `weasyprint` and `pdftoppm` to produce a `png`.
-Its empty `parameter_schema` leaves the preview at 1280 × 1280 pixels.
-Direct converter calls can set `size` from 256 to 2048 pixels.
+The full [render manifest](schema/manifest-pandoc-render.json) for
+`octoconv.render.pandoc` is not approved by the Standalone profile.
+It supports `md`, `rst`, `org`, `epub`, `docx`, `html` and `latex`.
+Pandoc, `weasyprint` and `pdftoppm` produce a 1280 × 1280 PNG.
+The protocol `parameter_schema` accepts no options. Direct converter calls
+can set `size` from 256 to 2048 pixels.
 
 ## Run a worker
 
@@ -117,3 +141,7 @@ go build ./...
 go vet ./...
 go test ./...
 ```
+
+## License
+
+This repository does not specify a project license.
